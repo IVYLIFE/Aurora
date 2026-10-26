@@ -6,7 +6,7 @@ import { mulberry32 } from "../math";
  *  pure functions (computeHomes, computeImpulse) so the engine keeps *
  *  doing exactly one typed-array pass per frame.                      *
  *    Free       — uniform random across the whole canvas             *
- *    Concentric — densely-packed rings with 3D depth (fast outer)     *
+ *    Concentric — densely-packed rings with 3-D depth (fast outer)     *
  *    Spiral     — single Fermat arm, even density                    *
  *    Radial     — straight spokes outward from the centre             *
  *    Swirl      — logarithmic-spiral arms                            *
@@ -16,8 +16,29 @@ import { mulberry32 } from "../math";
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const TAU = Math.PI * 2;
 
+/** Per-impulse context shared across all patterns. */
+interface ScatterCtx {
+    /** Pseudo-random stream re-seeded every `scatter()` so the same
+     *  pattern still produces a different visual each press. */
+    random: () => number;
+    /** Diagonal of the canvas — used as a reach for burst speeds. */
+    reach: number;
+    /** Per-particle jitter magnitude for warm-up velocity noise. */
+    kick: number;
+}
+
+/** Build a fresh, re-seeded context for one impulse call. */
+function scatterCtx(s: ParticleSwarm): ScatterCtx {
+    const reach = Math.hypot(s.width, s.height);
+    return {
+        random: mulberry32(s.scatterSeed || 0xc0ffee),
+        reach,
+        kick: reach * 0.18,
+    };
+}
+
 type HomesFn = (s: ParticleSwarm) => void;
-type ImpulseFn = (s: ParticleSwarm) => void;
+type ImpulseFn = (s: ParticleSwarm, ctx: ScatterCtx) => void;
 
 interface Pattern {
     id: string;
@@ -51,32 +72,23 @@ function makeFree(): Pattern {
         label: "Free",
         homes(s) {
             // True uniform randomness — no R2 structure, no halo, no sphere.
-            const n = s.count;
-            const w = s.width;
-            const h = s.height;
-            for (let i = 0; i < n; i++) {
-                s.ix[i] = Math.random() * w;
-                s.iy[i] = Math.random() * h;
+            for (let i = 0; i < s.count; i++) {
+                s.ix[i] = Math.random() * s.width;
+                s.iy[i] = Math.random() * s.height;
             }
         },
-        impulse(s) {
-            // Each particle is launched in a fresh random direction at a
-            // random speed. Pairs of (rand θ, rand speed) guarantees no
-            // radial bias, no leftover halo, no sphere-of-particles effect.
+        impulse(s, ctx) {
             const { x, y, vx, vy, count } = s;
-            const n = count;
-            const reach = Math.hypot(s.width, s.height);
-            for (let i = 0; i < n; i++) {
-                const ang = Math.random() * TAU;
-                const speed = reach * (0.6 + Math.random() * 0.9);
-                vx[i] = Math.cos(ang) * speed + (Math.random() - 0.5) * reach * 0.4;
-                vy[i] = Math.sin(ang) * speed + (Math.random() - 0.5) * reach * 0.4;
-                // Tear away from where the image sat so the cloud doesn't
-                // cling to the silhouette after release — but only mild.
-                const cx = s.centerX || s.width * 0.5;
-                const cy = s.centerY || s.height * 0.5;
-                const dx = x[i] - cx;
-                const dy = y[i] - cy;
+            const { reach, random } = ctx;
+            for (let i = 0; i < count; i++) {
+                const ang = random() * TAU;
+                const speed = reach * (0.6 + random() * 0.9);
+                vx[i] = Math.cos(ang) * speed + (random() - 0.5) * reach * 0.4;
+                vy[i] = Math.sin(ang) * speed + (random() - 0.5) * reach * 0.4;
+                // Light outward push so the cloud breaks ties with the
+                // previous image silhouette after release.
+                const dx = x[i] - (s.centerX || s.width * 0.5);
+                const dy = y[i] - (s.centerY || s.height * 0.5);
                 const d = Math.hypot(dx, dy) + 0.0001;
                 vx[i] += (dx / d) * reach * 0.05;
                 vy[i] += (dy / d) * reach * 0.05;
@@ -97,18 +109,18 @@ function makeConcentric(): Pattern {
             const cy = h * 0.5;
             const reach = Math.min(w, h) * 0.5;
             // Allocate rings so the count per ring grows with r while still
-            // feeling denser at the centre. Inner rings receive slightly
-            // extra particles to bias the visual mass inward.
+            // feeling denser at the centre.
             const rings = Math.max(6, Math.round(Math.sqrt(n) * 1.1));
             const slots: number[] = [];
             let assigned = 0;
             for (let r = 0; r < rings; r++) {
                 const factor = 0.7 + 0.6 * ((r / (rings - 1)) || 0);
-                const slot = Math.round(((r + 1) * n) / (rings * (rings + 1) / 2) * factor);
+                const slot = Math.round(
+                    ((r + 1) * n) / (rings * ((rings + 1) / 2)) * factor,
+                );
                 slots.push(slot);
                 assigned += slot;
             }
-            // Distribute remainder onto innermost so the centre stays dense.
             let knock = n - assigned;
             let rr = 0;
             while (knock > 0) {
@@ -117,12 +129,10 @@ function makeConcentric(): Pattern {
                 knock--;
             }
 
-            const ringR = (ring: number): number =>
-                Math.sqrt((ring + 0.5) / rings) * reach;
             let next = 0;
             for (let ring = 0; ring < rings && next < n; ring++) {
                 const count = Math.min(slots[ring], n - next);
-                const r = ringR(ring);
+                const r = Math.sqrt((ring + 0.5) / rings) * reach;
                 for (let j = 0; j < count; j++) {
                     const ang = (j / Math.max(1, count)) * TAU + ring * 0.27;
                     s.ix[next] = cx + Math.cos(ang) * r;
@@ -130,32 +140,27 @@ function makeConcentric(): Pattern {
                     next++;
                 }
             }
-            // Any leftover particles spill into the outermost ring.
             for (; next < n; next++) {
                 const ang = (next / n) * TAU;
                 s.ix[next] = cx + Math.cos(ang) * reach;
                 s.iy[next] = cy + Math.sin(ang) * reach;
             }
         },
-        impulse(s) {
+        impulse(s, ctx) {
             const { x, y, vx, vy, phase, count } = s;
-            const random = mulberry32(s.scatterSeed || 0xc0ffee);
-            const n = count;
+            const { random, reach } = ctx;
             const cx = s.centerX || s.width * 0.5;
             const cy = s.centerY || s.height * 0.5;
-            const reach = Math.max(s.width, s.height);
-            const kick = reach * 0.16;
-            for (let i = 0; i < n; i++) {
+            for (let i = 0; i < count; i++) {
                 const dx = x[i] - cx;
                 const dy = y[i] - cy;
-                const dRing = Math.sqrt(dx * dx + dy * dy) + 0.0001;
+                const d = Math.sqrt(dx * dx + dy * dy) + 0.0001;
                 // Tangential velocity around the centre; outer particles
                 // travel faster — this is what gives the sense of depth.
-                const tanX = -dy / dRing;
-                const tanY = dx / dRing;
-                const orbitSpeed = reach * 0.18 + dRing * 2.4 * (0.6 + phase[i] * 0.6);
-                vx[i] = tanX * orbitSpeed + (random() - 0.5) * kick;
-                vy[i] = tanY * orbitSpeed + (random() - 0.5) * kick;
+                const orbitSpeed =
+                    reach * 0.18 + d * 2.4 * (0.6 + phase[i] * 0.6);
+                vx[i] = (-dy / d) * orbitSpeed + (random() - 0.5) * ctx.kick;
+                vy[i] = (dx / d) * orbitSpeed + (random() - 0.5) * ctx.kick;
             }
         },
     };
@@ -167,11 +172,9 @@ function makeSpiral(): Pattern {
         label: "Spiral",
         homes(s) {
             const n = s.count;
-            const w = s.width;
-            const h = s.height;
-            const cx = w * 0.5;
-            const cy = h * 0.5;
-            const reach = Math.min(w, h) * 0.48;
+            const cx = s.width * 0.5;
+            const cy = s.height * 0.5;
+            const reach = Math.min(s.width, s.height) * 0.48;
             const sqrtN = Math.sqrt(n);
             for (let i = 0; i < n; i++) {
                 const ang = i * GOLDEN;
@@ -180,23 +183,18 @@ function makeSpiral(): Pattern {
                 s.iy[i] = cy + Math.sin(ang) * r;
             }
         },
-        impulse(s) {
+        impulse(s, ctx) {
             const { x, y, vx, vy, phase, count } = s;
-            const random = mulberry32(s.scatterSeed || 0xc0ffee);
-            const n = count;
+            const { random, reach } = ctx;
             const cx = s.centerX || s.width * 0.5;
             const cy = s.centerY || s.height * 0.5;
-            const reach = Math.max(s.width, s.height);
-            const kick = reach * 0.18;
-            for (let i = 0; i < n; i++) {
+            for (let i = 0; i < count; i++) {
                 const dx = x[i] - cx;
                 const dy = y[i] - cy;
                 const d = Math.sqrt(dx * dx + dy * dy) + 0.0001;
-                const tx = -dy / d;
-                const ty = dx / d;
                 const speed = reach * (0.32 + phase[i] * 0.55);
-                vx[i] = tx * speed + (random() - 0.5) * kick * 0.7;
-                vy[i] = ty * speed + (random() - 0.5) * kick * 0.7;
+                vx[i] = (-dy / d) * speed + (random() - 0.5) * ctx.kick * 0.7;
+                vy[i] = (dx / d) * speed + (random() - 0.5) * ctx.kick * 0.7;
             }
         },
     };
@@ -208,11 +206,9 @@ function makeRadial(): Pattern {
         label: "Radial",
         homes(s) {
             const n = s.count;
-            const w = s.width;
-            const h = s.height;
-            const cx = w * 0.5;
-            const cy = h * 0.5;
-            const reach = Math.min(w, h) * 0.5;
+            const cx = s.width * 0.5;
+            const cy = s.height * 0.5;
+            const reach = Math.min(s.width, s.height) * 0.5;
             const rays = Math.max(8, Math.round(Math.sqrt(n)));
             const perRay = Math.floor(n / rays);
             const extra = n - perRay * rays;
@@ -228,13 +224,10 @@ function makeRadial(): Pattern {
                 }
             }
         },
-        impulse(s) {
+        impulse(s, ctx) {
             const { x, y, vx, vy, ix, iy, phase, count } = s;
-            const random = mulberry32(s.scatterSeed || 0xc0ffee);
-            const n = count;
-            const reach = Math.max(s.width, s.height);
-            const kick = reach * 0.18;
-            for (let i = 0; i < n; i++) {
+            const { random, reach } = ctx;
+            for (let i = 0; i < count; i++) {
                 let dx = ix[i] - x[i];
                 let dy = iy[i] - y[i];
                 let d = Math.sqrt(dx * dx + dy * dy);
@@ -246,8 +239,8 @@ function makeRadial(): Pattern {
                 const nx = dx / d;
                 const ny = dy / d;
                 const speed = reach * (0.45 + phase[i] * 0.55);
-                vx[i] = nx * speed + (random() - 0.5) * kick * 0.6;
-                vy[i] = ny * speed + (random() - 0.5) * kick * 0.6;
+                vx[i] = nx * speed + (random() - 0.5) * ctx.kick * 0.6;
+                vy[i] = ny * speed + (random() - 0.5) * ctx.kick * 0.6;
             }
         },
     };
@@ -259,11 +252,9 @@ function makeSwirl(): Pattern {
         label: "Swirl",
         homes(s) {
             const n = s.count;
-            const w = s.width;
-            const h = s.height;
-            const cx = w * 0.5;
-            const cy = h * 0.5;
-            const reach = Math.min(w, h) * 0.5;
+            const cx = s.width * 0.5;
+            const cy = s.height * 0.5;
+            const reach = Math.min(s.width, s.height) * 0.5;
             const arms = 4;
             const perArm = Math.ceil(n / arms);
             for (let arm = 0; arm < arms; arm++) {
@@ -278,15 +269,12 @@ function makeSwirl(): Pattern {
                 }
             }
         },
-        impulse(s) {
+        impulse(s, ctx) {
             const { x, y, vx, vy, count } = s;
-            const random = mulberry32(s.scatterSeed || 0xc0ffee);
-            const n = count;
+            const { reach, random } = ctx;
             const cx = s.centerX || s.width * 0.5;
             const cy = s.centerY || s.height * 0.5;
-            const reach = Math.max(s.width, s.height);
-            const kick = reach * 0.2;
-            for (let i = 0; i < n; i++) {
+            for (let i = 0; i < count; i++) {
                 const dx = x[i] - cx;
                 const dy = y[i] - cy;
                 const d = Math.sqrt(dx * dx + dy * dy) + 0.0001;
@@ -298,11 +286,11 @@ function makeSwirl(): Pattern {
                 vx[i] =
                     tanX * speed +
                     inX * speed * 0.55 +
-                    (random() - 0.5) * kick * 0.6;
+                    (random() - 0.5) * ctx.kick * 0.6;
                 vy[i] =
                     tanY * speed +
                     inY * speed * 0.55 +
-                    (random() - 0.5) * kick * 0.6;
+                    (random() - 0.5) * ctx.kick * 0.6;
             }
         },
     };
@@ -338,17 +326,14 @@ function makeShards(): Pattern {
                 s.iy[i] = my + v * H + jy;
             }
         },
-        impulse(s) {
+        impulse(s, ctx) {
             const { vx, vy, phase, count } = s;
-            const random = mulberry32(s.scatterSeed || 0xc0ffee);
-            const n = count;
-            const reach = Math.max(s.width, s.height);
-            const kick = reach * 0.22;
-            for (let i = 0; i < n; i++) {
+            const { random, reach } = ctx;
+            for (let i = 0; i < count; i++) {
                 const ang = phase[i] * TAU;
                 const speed = reach * 0.18;
-                vx[i] = Math.cos(ang) * speed + (random() - 0.5) * kick;
-                vy[i] = Math.sin(ang * 1.7) * speed + (random() - 0.5) * kick;
+                vx[i] = Math.cos(ang) * speed + (random() - 0.5) * ctx.kick;
+                vy[i] = Math.sin(ang * 1.7) * speed + (random() - 0.5) * ctx.kick;
             }
         },
     };
@@ -362,6 +347,22 @@ const PATTERNS: Pattern[] = [
     makeSwirl(),
     makeShards(),
 ];
+
+/** Apply the recent pointer-flick velocity as inertial push to every
+ *  particle's velocity. Called after the pattern's impulse so a quick
+ *  swiped scatter flings the cloud in the direction the user flicked. */
+function addSwipeInertia(s: ParticleSwarm): void {
+    const swipeVx = s.pointerVx;
+    const swipeVy = s.pointerVy;
+    const mag = Math.sqrt(swipeVx * swipeVx + swipeVy * swipeVy);
+    if (mag <= 350) return;
+    const factor = Math.min(mag / 800, 3);
+    const { vx, vy, count } = s;
+    for (let i = 0; i < count; i++) {
+        vx[i] += swipeVx * factor * 0.06;
+        vy[i] += swipeVy * factor * 0.06;
+    }
+}
 
 export function installPatterns(T: typeof ParticleSwarm): void {
     T.prototype.currentPatternMode = function (this: ParticleSwarm): number {
@@ -382,21 +383,7 @@ export function installPatterns(T: typeof ParticleSwarm): void {
 
     T.prototype.applyImpulse = function (this: ParticleSwarm): void {
         this.scatterPulse = 1;
-        PATTERNS[this.currentPatternMode()].impulse(this);
-
-        // Blend in the user's swipe velocity as inertia. We track a
-        // pointer velocity in interaction.ts and inject it here so a
-        // quick flick releases the swarm harder than a slow release.
-        const swipeVx = this.pointerVx;
-        const swipeVy = this.pointerVy;
-        const swipeMag = Math.sqrt(swipeVx * swipeVx + swipeVy * swipeVy);
-        if (swipeMag > 350) {
-            const factor = Math.min(swipeMag / 800, 3);
-            const { vx, vy, count } = this;
-            for (let i = 0; i < count; i++) {
-                vx[i] += swipeVx * factor * 0.06;
-                vy[i] += swipeVy * factor * 0.06;
-            }
-        }
+        PATTERNS[this.currentPatternMode()].impulse(this, scatterCtx(this));
+        addSwipeInertia(this);
     };
 }
