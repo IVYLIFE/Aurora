@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <meta name="theme-color" content="#06080d" />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306080d'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23f0c984'/%3E%3Ccircle cx='7' cy='9' r='1.6' fill='%23f0c984' opacity='.6'/%3E%3Ccircle cx='25' cy='11' r='1.2' fill='%23f0c984' opacity='.45'/%3E%3Ccircle cx='10' cy='24' r='1.1' fill='%23f0c984' opacity='.5'/%3E%3C/svg%3E"
+        />
+        <meta
+            name="description"
+            content="An interactive particle swarm that forms any image you upload. Hold to form, release to scatter."
+        />
+        <title>Aurora — WebGL</title>
+    </head>
+    <body>
+        <div id="app">
+            <div
+                id="stage"
+                role="application"
+                aria-label="Interactive particle canvas. Press and hold to form the image, release to scatter."
+                tabindex="0"
+            ></div>
+            <div class="vignette" aria-hidden="true"></div>
+
+            <header class="hud">
+                <div class="brand">
+                    <span class="brand-dot" aria-hidden="true"></span>
+                    <span class="brand-name">Aurora</span>
+                    <span class="brand-slash">/</span>
+                    <span class="brand-sub">swarm 02</span>
+                </div>
+
+                <div class="hud-right">
+                    <span class="fps" id="fps"><i aria-hidden="true"></i><b>60</b> fps</span>
+                    <div class="seg" role="group" aria-label="Renderer">
+                        <button class="seg-btn" data-renderer="canvas2d" type="button">
+                            Canvas 2D
+                        </button>
+                        <button class="seg-btn is-active" data-renderer="webgl" type="button">
+                            WebGL
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <p class="hint" id="hint">
+                <span class="hint-key">Press &amp; hold</span> anywhere to form the image
+            </p>
+
+            <div class="dock" id="dock">
+                <button class="dock-btn" id="uploadBtn" type="button" title="Upload an image">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M10 13V3m0 0L6.2 6.8M10 3l3.8 3.8" />
+                        <path d="M3.5 12.5v2A2.5 2.5 0 0 0 6 17h8a2.5 2.5 0 0 0 2.5-2.5v-2" />
+                    </svg>
+                    <span>Upload</span>
+                </button>
+                <span class="dock-sep" aria-hidden="true"></span>
+                <button class="dock-btn" id="formBtn" type="button">Form</button>
+                <button class="dock-btn" id="scatterBtn" type="button">Scatter</button>
+                <span class="dock-sep" aria-hidden="true"></span>
+                <button
+                    class="dock-btn"
+                    id="tuneBtn"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="panel"
+                >
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M3 6h9M15 6h2M3 14h2M8 14h9" />
+                        <circle cx="13.5" cy="6" r="1.6" />
+                        <circle cx="6.5" cy="14" r="1.6" />
+                    </svg>
+                    <span>Tune</span>
+                </button>
+            </div>
+
+            <aside class="panel" id="panel" aria-hidden="true">
+                <div class="panel-head">
+                    <h2>Tune</h2>
+                    <button class="icon-btn" id="closePanel" type="button" aria-label="Close panel">
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 5l10 10M15 5L5 15" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="field">
+                    <span>Pattern <b id="patternVal">Free</b></span>
+                    <div class="pill-row" role="radiogroup" aria-label="Pattern">
+                        <button class="pill is-active" data-pattern="Free" type="button">Free</button>
+                        <button class="pill" data-pattern="Concentric" type="button">Concentric</button>
+                        <button class="pill" data-pattern="Spiral" type="button">Spiral</button>
+                        <button class="pill" data-pattern="Radial" type="button">Radial</button>
+                        <button class="pill" data-pattern="Swirl" type="button">Swirl</button>
+                        <button class="pill" data-pattern="Shards" type="button">Shards</button>
+                    </div>
+                    <small class="field-note">
+                        How the swarm arranges itself when you scatter. True random fill,
+                        or one of six ordered shapes. Each scatter rolls a fresh seed so
+                        the same selection still looks different every press.
+                        <s>6 pills · horizontally scrollable</s>
+                    </small>
+                </div>
+
+                <div class="field">
+                    <span>Cursor Effect <b id="motionVal">Attract</b></span>
+                    <div class="pill-row" role="radiogroup" aria-label="Cursor effect">
+                        <button class="pill is-active" data-motion="1" type="button">Attract</button>
+                        <button class="pill" data-motion="2" type="button">Repel</button>
+                        <button class="pill" data-motion="3" type="button">Whirl</button>
+                    </div>
+                    <small class="field-note">
+                        What your cursor does to the loose swarm. Attract pulls particles
+                        toward it; Repel pushes them away; Whirl orbits the whole swarm
+                        around the centre regardless of where the cursor is.
+                        <s>3 pills · disabled while forming</s>
+                    </small>
+                </div>
+
+                <label class="field">
+                    <span>Particles <b id="countVal">—</b></span>
+                    <input id="countRange" type="range" min="2000" max="300000" step="500" />
+                    <small class="field-note">
+                        How many points build the image. More points = sharper result, heavier
+                        frame.
+                        <s>2,000–300,000</s>
+                        Auto quality will drop this back if FPS falls below 90. WebGL handles the
+                        full range; Canvas 2D prefers ~75,000 on retina.
+                    </small>
+                </label>
+
+                <label class="field">
+                    <span>Detail <b id="detailVal">640 px</b></span>
+                    <input
+                        id="detailRange"
+                        type="range"
+                        min="240"
+                        max="1100"
+                        step="20"
+                        value="640"
+                    />
+                    <small class="field-note">
+                        Resolution the image is sampled at. Higher keeps fine texture (fur,
+                        text, edges) and costs a little load time.
+                        <s>240–1,100 px</s>
+                    </small>
+                </label>
+
+                <div class="field">
+                    <span>Resolution <b id="scaleVal">Auto</b></span>
+                    <div class="mini-seg" role="group" aria-label="Resolution">
+                        <button class="mini-btn is-active" data-scale="auto" type="button">
+                            Auto
+                        </button>
+                        <button class="mini-btn" data-scale="1" type="button">1×</button>
+                        <button class="mini-btn" data-scale="1.5" type="button">1.5×</button>
+                        <button class="mini-btn" data-scale="2" type="button">2×</button>
+                    </div>
+                    <small class="field-note">
+                        How many device pixels each CSS pixel gets in the drawing
+                        buffer. Auto draws at native size (same look across every
+                        screen); 1.5× and 2× render crisper on retina displays but
+                        cost more GPU work.
+                        <s>Auto · 1× · 1.5× · 2×</s>
+                        Both WebGL and Canvas 2D obey the chosen scale.
+                    </small>
+                </div>
+
+                <label class="field">
+                    <span>Dot size <b id="sizeVal">1.0×</b></span>
+                    <input id="sizeRange" type="range" min="0.5" max="2.5" step="0.05" value="1" />
+                    <small class="field-note">
+                        Scales every particle. Bigger dots close gaps in the image; smaller
+                        dots show more texture.
+                        <s>0.5–2.5×</s>
+                    </small>
+                </label>
+
+                <label class="field">
+                    <span>Spring <b id="springVal">48</b></span>
+                    <input id="springRange" type="range" min="20" max="120" step="1" value="48" />
+                    <small class="field-note">
+                        How hard particles are pulled toward their image spot. Higher snaps
+                        into place faster; lower floats in more slowly.
+                        <s>20–120</s>
+                    </small>
+                </label>
+
+                <label class="field">
+                    <span>Drift <b id="driftVal">140</b></span>
+                    <input id="driftRange" type="range" min="0" max="300" step="5" value="140" />
+                    <small class="field-note">
+                        Idle wander when the swarm is scattered. 0 gives a calm field; higher
+                        values make it swim around more.
+                        <s>0–300</s>
+                    </small>
+                </label>
+
+                <div class="field">
+                    <span>Cursor force <b id="forceVal">2,200</b></span>
+                    <input
+                        id="forceRange"
+                        type="range"
+                        min="0"
+                        max="8000"
+                        step="100"
+                        value="2200"
+                    />
+                    <small class="field-note">
+                        Strength of the pointer within its radius. Only affects
+                        <b>Attract</b> / <b>Repel</b> motions; other motions
+                        (Whirl / Drift / Vortex) run their own field.
+                        <s>0–8,000 · radius 160 px</s>
+                    </small>
+                </div>
+
+                <label class="field">
+                    <span>Trails <b id="trailVal">40%</b></span>
+                    <input
+                        id="trailRange"
+                        type="range"
+                        min="0.06"
+                        max="1"
+                        step="0.02"
+                        value="0.4"
+                    />
+                    <small class="field-note">
+                        Frame fade. 100% is crisp; lower values leave short motion streaks
+                        behind moving particles.
+                        <s>6%–100%</s>
+                    </small>
+                </label>
+
+                <label class="switch">
+                    <span>Auto quality</span>
+                    <input id="autoQuality" type="checkbox" checked />
+                    <i aria-hidden="true"></i>
+                </label>
+                <small class="field-note">
+                    Maintains ≥ 90 fps by lowering the particle count when frames drop.
+                    Throttles down within a second and recovers as soon as the scene is
+                    light enough again. Disable only if you want a deliberately choppy
+                    render.
+                    <s>off · on</s>
+                    Targets 90 fps at any canvas / renderer combination.
+                </small>
+
+                <button class="reset" id="resetBtn" type="button">Reset to defaults</button>
+            </aside>
+
+            <div class="drop" id="drop" aria-hidden="true">
+                <div class="drop-card">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M10 13V3m0 0L6.2 6.8M10 3l3.8 3.8" />
+                        <path d="M3.5 12.5v2A2.5 2.5 0 0 0 6 17h8a2.5 2.5 0 0 0 2.5-2.5v-2" />
+                    </svg>
+                    Drop image to form
+                </div>
+            </div>
+
+            <div class="toast" id="toast" role="status" aria-live="polite"></div>
+            <input id="file" type="file" accept="image/*" hidden />
+        </div>
+
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>
