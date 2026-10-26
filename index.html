@@ -97,12 +97,19 @@
                         <button class="pill" data-pattern="Swirl" type="button">Swirl</button>
                         <button class="pill" data-pattern="Shards" type="button">Shards</button>
                     </div>
-                    <small class="field-note">
-                        How the swarm arranges itself when you scatter. True random fill,
-                        or one of six ordered shapes. Each scatter rolls a fresh seed so
-                        the same selection still looks different every press.
-                        <s>6 pills · horizontally scrollable</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About pattern"><i>i</i></summary>
+                        <div class="info-body">
+                            Shape the swarm takes when you scatter.
+                            <b>Default</b>: <i>Free</i> — uniform random fill across
+                            the whole canvas with no visible structure.
+                            <b>Ordered</b>: <i>Concentric</i> rings with 3-D depth,
+                            <i>Spiral</i> Fermat arm, <i>Radial</i> starburst,
+                            <i>Swirl</i> four spiral arms, <i>Shards</i> oblique
+                            grid. Each scatter rolls a fresh seed so the same
+                            shape still looks different every press.
+                        </div>
+                    </details>
                 </div>
 
                 <div class="field">
@@ -112,24 +119,34 @@
                         <button class="pill" data-motion="2" type="button">Repel</button>
                         <button class="pill" data-motion="3" type="button">Whirl</button>
                     </div>
-                    <small class="field-note">
-                        What your cursor does to the loose swarm. Attract pulls particles
-                        toward it; Repel pushes them away; Whirl orbits the whole swarm
-                        around the centre regardless of where the cursor is.
-                        <s>3 pills · disabled while forming</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About cursor effect"><i>i</i></summary>
+                        <div class="info-body">
+                            What your cursor does to the loose swarm — only kicks
+                            in while the cursor is inside the canvas.
+                            <b>Attract</b> pulls particles within the pointer's
+                            160 px radius; <b>Repel</b> pushes them away;
+                            <b>Whirl</b> orbits the local cluster around the
+                            cursor with a soft inward pull. None of them do
+                            anything when you're not pointing, so the swarm
+                            keeps its idle drift.
+                        </div>
+                    </details>
                 </div>
 
                 <label class="field">
                     <span>Particles <b id="countVal">—</b></span>
                     <input id="countRange" type="range" min="2000" max="300000" step="500" />
-                    <small class="field-note">
-                        How many points build the image. More points = sharper result, heavier
-                        frame.
-                        <s>2,000–300,000</s>
-                        Auto quality will drop this back if FPS falls below 90. WebGL handles the
-                        full range; Canvas 2D prefers ~75,000 on retina.
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About particles"><i>i</i></summary>
+                        <div class="info-body">
+                            How many points build the image. More points = sharper
+                            result, heavier frame. <b>Lean</b> on the order of a few thousand;
+                            <b>sweet-spot</b> sits at ~25,000–80,000 for a smooth 90 fps on common
+                            hardware. WebGL can carry the bigger end; Canvas 2D prefers the
+                            lower half of that.
+                        </div>
+                    </details>
                 </label>
 
                 <label class="field">
@@ -142,11 +159,16 @@
                         step="20"
                         value="640"
                     />
-                    <small class="field-note">
-                        Resolution the image is sampled at. Higher keeps fine texture (fur,
-                        text, edges) and costs a little load time.
-                        <s>240–1,100 px</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About detail"><i>i</i></summary>
+                        <div class="info-body">
+                            How densely we sample the source image. <b>Lean</b> with this
+                            slider at ~360 px if your source is a flat poster or icon;
+                            <b>sweet spot</b> is in the ~480–720 px range for most photos.
+                            Above ~880 px the load time starts to grow; the bigger values
+                            only help if the source has very fine textures (fur, text).
+                        </div>
+                    </details>
                 </label>
 
                 <div class="field">
@@ -159,44 +181,64 @@
                         <button class="mini-btn" data-scale="1.5" type="button">1.5×</button>
                         <button class="mini-btn" data-scale="2" type="button">2×</button>
                     </div>
-                    <small class="field-note">
-                        How many device pixels each CSS pixel gets in the drawing
-                        buffer. Auto draws at native size (same look across every
-                        screen); 1.5× and 2× render crisper on retina displays but
-                        cost more GPU work.
-                        <s>Auto · 1× · 1.5× · 2×</s>
-                        Both WebGL and Canvas 2D obey the chosen scale.
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About resolution"><i>i</i></summary>
+                        <div class="info-body">
+                            How many device pixels each CSS pixel gets in the drawing
+                            buffer. <b>Lean</b>: leave it on Auto — it already
+                            matches your screen. <b>Sweet spot</b>: 1.5× on a retina
+                            laptop — the dots get crisp without quadrupling the work.
+                            <b>Max</b>: 2× if you're chasing ultra-smooth edges; budget
+                            your particle count when you go that high.
+                        </div>
+                    </details>
                 </div>
 
                 <label class="field">
                     <span>Dot size <b id="sizeVal">1.0×</b></span>
                     <input id="sizeRange" type="range" min="0.5" max="2.5" step="0.05" value="1" />
-                    <small class="field-note">
-                        Scales every particle. Bigger dots close gaps in the image; smaller
-                        dots show more texture.
-                        <s>0.5–2.5×</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About dot size"><i>i</i></summary>
+                        <div class="info-body">
+                            Multiply every particle's base radius. <b>Lean</b>: ~0.7×
+                            for delicate source images where you want texture to read.
+                            <b>Sweet spot</b>: ~1× – 1.3× for general photos that need the
+                            silhouette closed up. <b>Max</b>: ~2× when background is
+                            dark and dots are sparse — they merge into a denser
+                            canvas.
+                        </div>
+                    </details>
                 </label>
 
                 <label class="field">
                     <span>Spring <b id="springVal">48</b></span>
                     <input id="springRange" type="range" min="20" max="120" step="1" value="48" />
-                    <small class="field-note">
-                        How hard particles are pulled toward their image spot. Higher snaps
-                        into place faster; lower floats in more slowly.
-                        <s>20–120</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About spring"><i>i</i></summary>
+                        <div class="info-body">
+                            How hard particles are pulled toward their image spot.
+                            <b>Lean</b>: ~30 for a soft, breathy convergence that
+                            feels like the swarm is *thinking* about forming.
+                            <b>Sweet spot</b>: ~50–80 for a satisfying snap without
+                            visible wobble. <b>Max</b>: anything above ~100 starts
+                            to oscillate and shows ringing on the converged image.
+                        </div>
+                    </details>
                 </label>
 
                 <label class="field">
                     <span>Drift <b id="driftVal">140</b></span>
                     <input id="driftRange" type="range" min="0" max="300" step="5" value="140" />
-                    <small class="field-note">
-                        Idle wander when the swarm is scattered. 0 gives a calm field; higher
-                        values make it swim around more.
-                        <s>0–300</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About drift"><i>i</i></summary>
+                        <div class="info-body">
+                            Idle wander while the swarm is scattered. <b>Lean</b>:
+                            ~0–60 for a calm starfield. <b>Sweet spot</b>: ~120–180 —
+                            the cloud breathes without becoming a fish tank.
+                            <b>Max</b>: above ~250 the swarm visibly shivers and the
+                            image, when you form it, looks wobbly.
+                        </div>
+                    </details>
                 </label>
 
                 <div class="field">
@@ -209,12 +251,17 @@
                         step="100"
                         value="2200"
                     />
-                    <small class="field-note">
-                        Strength of the pointer within its radius. Only affects
-                        <b>Attract</b> / <b>Repel</b> motions; other motions
-                        (Whirl / Drift / Vortex) run their own field.
-                        <s>0–8,000 · radius 160 px</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About cursor force"><i>i</i></summary>
+                        <div class="info-body">
+                            Strength of the pointer within its 160 px radius.
+                            <b>Lean</b>: ~1,200 = a polite drag. <b>Sweet spot</b>:
+                            ~2,200 (default) — visibly follows the cursor.
+                            <b>Max</b>: ~5,000+ and the swarm churns under the
+                            cursor and never quite settles. Above 6,000 the
+                            pointer starts pulling particles right through walls.
+                        </div>
+                    </details>
                 </div>
 
                 <label class="field">
@@ -227,11 +274,17 @@
                         step="0.02"
                         value="0.4"
                     />
-                    <small class="field-note">
-                        Frame fade. 100% is crisp; lower values leave short motion streaks
-                        behind moving particles.
-                        <s>6%–100%</s>
-                    </small>
+                    <details class="info">
+                        <summary aria-label="About trails"><i>i</i></summary>
+                        <div class="info-body">
+                            Frame fade — how aggressively each frame erases the last.
+                            <b>Lean</b>: ~95–100% — sharp dots, no smear. Use this for
+                            the most photographic read. <b>Sweet spot</b>:
+                            ~50–70% — a touch of motion blur on scatter / form
+                            transitions. <b>Max</b>: ~30% — long streaks on
+                            every movement; can hide particle count.
+                        </div>
+                    </details>
                 </label>
 
                 <label class="switch">
@@ -239,14 +292,17 @@
                     <input id="autoQuality" type="checkbox" checked />
                     <i aria-hidden="true"></i>
                 </label>
-                <small class="field-note">
-                    Maintains ≥ 90 fps by lowering the particle count when frames drop.
-                    Throttles down within a second and recovers as soon as the scene is
-                    light enough again. Disable only if you want a deliberately choppy
-                    render.
-                    <s>off · on</s>
-                    Targets 90 fps at any canvas / renderer combination.
-                </small>
+                <details class="info">
+                    <summary aria-label="About auto quality"><i>i</i></summary>
+                    <div class="info-body">
+                        Maintains ≥ 90 fps by lowering the particle count when frames
+                        drop. <b>Lean</b>: keep it on unless you're after a specific
+                        choppy look — every other control assumes the swarm stays
+                        smooth. Throttles down within about a second and recovers
+                        as soon as the scene is light enough. Disable only if you
+                        want to deliberately feel the FPS drop.
+                    </div>
+                </details>
 
                 <button class="reset" id="resetBtn" type="button">Reset to defaults</button>
             </aside>

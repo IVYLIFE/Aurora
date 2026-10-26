@@ -10,8 +10,8 @@ const OUT = "/private/var/folders/7p/cgqm4r4s6kn72c_g83qg8j180000gp/T/opencode/"
   await page.click("#tuneBtn");
   await new Promise(r => setTimeout(r, 300));
   const hidden = await page.evaluate(() => {
-    const notes = [...document.querySelectorAll(".field-note")];
-    return { notesFound: notes.length, hiddenOrDisplay: notes.map(n => getComputedStyle(n).display).slice(0, 4), panelOpacity: getComputedStyle(document.body).opacity };
+    const summarys = [...document.querySelectorAll("details.info summary")];
+    return { notesFound: summarys.length, hiddenOrDisplay: summarys.map(n => getComputedStyle(n).display).slice(0, 4), panelOpacity: getComputedStyle(document.body).opacity };
   });
   console.log("default-hidden", JSON.stringify(hidden));
   // hover over "Trails" field

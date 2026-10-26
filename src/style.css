@@ -556,54 +556,78 @@ body.is-holding .hint {
     color: var(--text);
 }
 
-.field-note {
-    display: block;
-    max-height: 0;
-    opacity: 0;
-    transform: translateY(-4px);
-    overflow: hidden;
-    margin-top: 0;
+.field {
+    position: relative;
+    padding-right: 24px;
+}
+
+.info > summary {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    color: var(--muted);
     font-size: 10px;
-    line-height: 1.45;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    list-style: none;
+    transition:
+        background 140ms ease,
+        color 140ms ease,
+        border-color 140ms ease;
+}
+
+.info > summary::-webkit-details-marker {
+    display: none;
+}
+
+.info > summary:hover {
+    color: var(--text);
+    border-color: var(--accent);
+}
+
+.info[open] > summary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #06080d;
+    font-weight: 700;
+}
+
+.info-body {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 10px;
+    line-height: 1.55;
     letter-spacing: 0.01em;
     color: var(--muted-2);
     text-transform: none;
-    pointer-events: none;
-    transition:
-        opacity 180ms ease,
-        transform 180ms ease,
-        max-height 220ms ease,
-        margin-top 220ms ease;
+    animation: infoOpen 200ms ease;
 }
 
-.field:hover .field-note,
-.field:focus-within .field-note,
-.switch:hover .field-note,
-.switch:focus-within .field-note,
-.is-help-open .field-note {
-    max-height: 96px;
-    opacity: 1;
-    transform: translateY(0);
-    margin-top: 7px;
-}
-
-.field-note b {
-    font-size: 10px;
+.info-body b {
     font-weight: 600;
     color: var(--muted);
 }
 
-.field-note s {
-    text-decoration: none;
-    display: inline-block;
-    padding: 1px 6px;
-    margin: 0 4px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font-size: 9px;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.02);
+@keyframes infoOpen {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 input[type="range"] {
