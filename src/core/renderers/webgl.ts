@@ -125,6 +125,8 @@ export class WebGLRenderer implements Renderer {
     private readonly uColor: WebGLUniformLocation | null;
 
     private dpr = 1;
+    private cssWidth = 0;
+    private cssHeight = 0;
     private count = 0;
     private trail = 0.3;
     private posData = new Float32Array(0);
@@ -194,6 +196,8 @@ export class WebGLRenderer implements Renderer {
 
     resize(width: number, height: number, dpr: number): void {
         if (width <= 0 || height <= 0) return;
+        this.cssWidth = width;
+        this.cssHeight = height;
         this.dpr = Math.max(0.5, Math.min(dpr, 3));
         const ratio = this.dpr;
         this.canvas.width = Math.max(1, Math.round(width * ratio));
@@ -277,7 +281,10 @@ export class WebGLRenderer implements Renderer {
         //    alpha blend. No additive, no framebuffer trail.
         if (n > 0) {
             gl.useProgram(this.pointProgram);
-            gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
+            // uRes is the *CSS* pixel size: particle positions live in CSS
+            // coordinates, so the vertex shader must map from CSS units to
+            // clip space regardless of the renderer's chosen device scale.
+            gl.uniform2f(this.uRes, this.cssWidth, this.cssHeight);
             gl.uniform1f(this.uDpr, this.dpr);
             gl.bindVertexArray(this.pointVao);
             gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuffer);
