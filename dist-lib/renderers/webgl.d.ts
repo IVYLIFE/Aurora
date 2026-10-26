@@ -18,6 +18,8 @@ export declare class WebGLRenderer implements Renderer {
     private readonly uDpr;
     private readonly uColor;
     private dpr;
+    private cssWidth;
+    private cssHeight;
     private count;
     private trail;
     private posData;
