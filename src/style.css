@@ -431,6 +431,9 @@ body.is-holding .hint {
     max-height: calc(100vh - 190px);
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    scrollbar-gutter: stable;
     padding: 18px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -453,6 +456,26 @@ body.is-holding .hint {
     opacity: 1;
     transform: none;
     pointer-events: auto;
+}
+
+/* Slim, low-contrast scrollbar — the default macOS one reads as a heavy
+   white bar against the dark glass panel. */
+.panel::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+}
+
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
 }
 
 .panel-head {
@@ -611,23 +634,12 @@ body.is-holding .hint {
     letter-spacing: 0.01em;
     color: var(--muted-2);
     text-transform: none;
-    animation: infoOpen 200ms ease;
+    overflow: hidden;
 }
 
 .info-body b {
     font-weight: 600;
     color: var(--muted);
-}
-
-@keyframes infoOpen {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
 }
 
 input[type="range"] {

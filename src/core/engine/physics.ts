@@ -1,5 +1,4 @@
 import type { ParticleSwarm } from "./index";
-import { mulberry32 } from "../math";
 import {
     FORM_EPSILON,
     FORM_RATE_IN,
@@ -21,7 +20,6 @@ import {
 declare module "./index" {
     interface ParticleSwarm {
         update(dt: number): void;
-        applyImpulse(): void;
     }
 }
 
@@ -146,62 +144,6 @@ export function installPhysics(T: typeof ParticleSwarm): void {
             vy[i] = nvy;
             x[i] += nvx * dt;
             y[i] += nvy * dt;
-        }
-    };
-
-    T.prototype.applyImpulse = function (this: ParticleSwarm): void {
-        const { x, y, vx, vy, ix, iy, phase } = this;
-        const n = this.count;
-        const cx = this.centerX || this.width * 0.5;
-        const cy = this.centerY || this.height * 0.5;
-        const reach = Math.max(this.width, this.height);
-
-        this.scatterPulse = 1;
-
-        // Each call reseeds every per-particle random kick, so the burst
-        // shape, direction, and clockwise / counter-clockwise swirl are
-        // non-deterministic.
-        const random = mulberry32(this.scatterSeed || 0xc0ffee);
-        const globalSwirl = this.scatterSwirl;
-        const speedScale = this.scatterSpeedScale;
-        const kick = reach * 0.18;
-
-        // Pointer inertia: the most recent pointer velocity is layered onto
-        // every particle's burst. A fast swipe flings the swarm in that
-        // direction; a slow release barely nudges it.
-        const inertiaX = this.pointerVx * 0.7;
-        const inertiaY = this.pointerVy * 0.7;
-        // Consume the inertia so the next scatter starts from zero unless
-        // the user keeps moving the cursor.
-        this.pointerVx = 0;
-        this.pointerVy = 0;
-
-        for (let i = 0; i < n; i++) {
-            // Aim each particle at its own uniform home position, plus a
-            // push away from the image centre. The blend guarantees a burst
-            // that fills the whole canvas instead of lingering in the old
-            // silhouette.
-            let dx = (ix[i] - x[i]) * 0.8 + (x[i] - cx) * 0.55;
-            let dy = (iy[i] - y[i]) * 0.8 + (y[i] - cy) * 0.55;
-
-            let d = Math.sqrt(dx * dx + dy * dy);
-            if (d < 1) {
-                const a = random() * Math.PI * 2;
-                dx = Math.cos(a);
-                dy = Math.sin(a);
-                d = 1;
-            }
-
-            const nx = dx / d;
-            const ny = dy / d;
-            // Speeds are intentionally unequal: fast outliers lead, slow ones
-            // trail.
-            const speed = reach * (0.5 + phase[i] * 0.7) * speedScale;
-            const swirl = (phase[i] - 0.5) * 0.8 + globalSwirl * phase[i];
-            const jitter = (random() - 0.5) * kick;
-
-            vx[i] = nx * speed - ny * speed * swirl + jitter + inertiaX;
-            vy[i] = ny * speed + nx * speed * swirl + (random() - 0.5) * kick + inertiaY;
         }
     };
 }

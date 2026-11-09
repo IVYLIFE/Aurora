@@ -17,6 +17,7 @@ declare module "./index" {
         dpr(): number;
         createCanvas(): HTMLCanvasElement;
         createRenderer(kind: RendererKind): Renderer;
+        paint(): void;
     }
 }
 
@@ -49,5 +50,14 @@ export function installRenderer(T: typeof ParticleSwarm): void {
     ): Renderer {
         if (kind === "webgl") return new WebGLRenderer(this.stage, this.background);
         return new Canvas2DRenderer(this.stage, this.background);
+    };
+
+    /**
+     * Draw the current particle state immediately, without advancing the
+     * simulation. Used after a resize or renderer swap, both of which clear
+     * the drawing buffer and would otherwise show one blank frame.
+     */
+    T.prototype.paint = function (this: ParticleSwarm): void {
+        this.renderer.draw(this.x, this.y, this.sizes);
     };
 }

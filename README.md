@@ -1,9 +1,23 @@
 # Aurora
 
-An interactive particle image built with **TypeScript + WebGL2**, with a
-**Canvas 2D** fallback. Particles sample any uploaded image and spring into
-place while you hold; release and they dissolve into a drifting swarm. Hovering
-gathers them toward the cursor by default.
+**An interactive particle image — a picture that assembles itself out of
+hundreds of thousands of glowing points, and shatters back into drifting dust
+when you let go.**
+
+You hand Aurora an image. It samples it pixel by pixel and turns it into a
+suspended swarm. Press and hold and the swarm converges into the picture — dense,
+still, and faithful to the source; release and it bursts apart with a fresh
+random scatter, then drifts and gathers toward your cursor until you pull it back
+together. Both halves are repeatable: every form reshuffles which particle settles
+onto which pixel, so the image reassembles differently each time, and every
+scatter re-seeds the burst.
+
+It is built with **TypeScript + WebGL2**, with a **Canvas 2D** fallback, and has
+**zero runtime dependencies**. The engine is a self-contained `ParticleSwarm`
+class that mounts into any container, owns its canvas and simulation loop, and
+exposes the whole thing as a typed API. The demo page is a full-screen playground
+built on top of it: upload or drag & drop an image, switch renderer live, and open
+the Tune panel to adjust every physical and visual parameter without touching code.
 
 - **300k particles @ 60fps** in WebGL on a 1440×900 canvas (headless test)
 - **~43k particles @ 60fps** on the Canvas 2D fallback
@@ -11,9 +25,9 @@ gathers them toward the cursor by default.
 - Adaptive quality, DPR cap, off-screen pause, reduced-motion support
 - Renderer toggle, sampling detail, render scale and cursor mode in the HUD
 
-The render is designed to read as the source image, not an abstract cloud:
-dense exact-colour points, per-pixel targets, sub-pixel jitter, and sampling
-detail that you can raise to 1100px.
+The render is designed to read as the source image, not an abstract cloud: dense
+exact-colour points, per-pixel targets, sub-pixel jitter, and a sampling edge you
+can raise to 1100px.
 
 ## Run it
 

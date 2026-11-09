@@ -354,6 +354,12 @@ const PATTERNS: Pattern[] = [
 function addSwipeInertia(s: ParticleSwarm): void {
     const swipeVx = s.pointerVx;
     const swipeVy = s.pointerVy;
+
+    // Consume the flick: a swipe should colour exactly one burst, not every
+    // later scatter until the pointer happens to move again.
+    s.pointerVx = 0;
+    s.pointerVy = 0;
+
     const mag = Math.sqrt(swipeVx * swipeVx + swipeVy * swipeVy);
     if (mag <= 350) return;
     const factor = Math.min(mag / 800, 3);
@@ -361,6 +367,26 @@ function addSwipeInertia(s: ParticleSwarm): void {
     for (let i = 0; i < count; i++) {
         vx[i] += swipeVx * factor * 0.06;
         vy[i] += swipeVy * factor * 0.06;
+    }
+}
+
+/** Rotate, scale, and push the whole velocity field by this burst's random
+ *  signature. Applied once after the pattern impulse so every pattern gets
+ *  per-burst variety without duplicating the shaping code six times. */
+function shapeBurst(s: ParticleSwarm): void {
+    const { vx, vy, count } = s;
+    const cos = Math.cos(s.scatterAngle);
+    const sin = Math.sin(s.scatterAngle);
+    const reach = Math.hypot(s.width, s.height);
+    const windX = s.scatterWindX * reach;
+    const windY = s.scatterWindY * reach;
+    const speed = s.scatterSpeed;
+
+    for (let i = 0; i < count; i++) {
+        const px = vx[i];
+        const py = vy[i];
+        vx[i] = (px * cos - py * sin) * speed + windX;
+        vy[i] = (px * sin + py * cos) * speed + windY;
     }
 }
 
@@ -384,6 +410,7 @@ export function installPatterns(T: typeof ParticleSwarm): void {
     T.prototype.applyImpulse = function (this: ParticleSwarm): void {
         this.scatterPulse = 1;
         PATTERNS[this.currentPatternMode()].impulse(this, scatterCtx(this));
+        shapeBurst(this);
         addSwipeInertia(this);
     };
 }

@@ -332,6 +332,9 @@ function setPanelOpen(open: boolean): void {
     panel.setAttribute("aria-hidden", String(!open));
     tuneBtn.classList.toggle("is-active", open);
     tuneBtn.setAttribute("aria-expanded", String(open));
+    // Don't leave an explanation open behind a closed panel — reopening the
+    // panel should start from a clean slate.
+    if (!open) closeAllInfo(false);
 }
 
 tuneBtn.addEventListener("click", () => {
@@ -348,6 +351,88 @@ document.addEventListener("pointerdown", (event) => {
 
 window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") setPanelOpen(false);
+});
+
+/* ------------------------------------------------------------------ */
+/* Info popovers                                                       */
+/* ------------------------------------------------------------------ */
+
+const infoBlocks = [...document.querySelectorAll<HTMLDetailsElement>(".info")];
+
+/** Expand or collapse one explanation with a height animation. `<details>`
+ *  flips instantly by itself, which is why the panel used to jump. */
+function animateInfo(details: HTMLDetailsElement, open: boolean): void {
+    const body = details.querySelector<HTMLElement>(".info-body");
+    if (!body) {
+        details.open = open;
+        return;
+    }
+
+    // Drop any in-flight animation and its inline sizing before measuring.
+    for (const animation of body.getAnimations()) animation.cancel();
+    body.style.overflow = "";
+    body.style.height = "";
+    body.style.marginTop = "";
+
+    if (open) details.open = true;
+
+    const from = open
+        ? { height: "0px", marginTop: "0px", opacity: 0 }
+        : {
+              height: `${body.getBoundingClientRect().height}px`,
+              marginTop: "8px",
+              opacity: 1,
+          };
+    const to = open
+        ? { height: `${body.scrollHeight}px`, marginTop: "8px", opacity: 1 }
+        : { height: "0px", marginTop: "0px", opacity: 0 };
+
+    body.style.overflow = "hidden";
+    const animation = body.animate([from, to], {
+        duration: open ? 200 : 150,
+        easing: open
+            ? "cubic-bezier(0.22, 0.8, 0.24, 1)"
+            : "cubic-bezier(0.4, 0, 0.7, 0.3)",
+    });
+
+    animation.addEventListener("finish", () => {
+        if (!open) details.open = false;
+        body.style.overflow = "";
+        body.style.height = "";
+        body.style.marginTop = "";
+    });
+}
+
+function closeAllInfo(animate = true): void {
+    for (const details of infoBlocks) {
+        if (!details.open) continue;
+        if (animate) animateInfo(details, false);
+        else details.open = false;
+    }
+}
+
+for (const details of infoBlocks) {
+    const summary = details.querySelector("summary");
+    if (!summary) continue;
+    summary.addEventListener("click", (event) => {
+        // Take over the native toggle so open/close can be animated.
+        event.preventDefault();
+        if (details.open) {
+            animateInfo(details, false);
+            return;
+        }
+        // Accordion: at most one explanation open at a time.
+        closeAllInfo();
+        animateInfo(details, true);
+    });
+}
+
+// Clicking anywhere outside the open explanation (including elsewhere in the
+// sidebar) closes it, instead of requiring another click on the same "i".
+document.addEventListener("pointerdown", (event) => {
+    const target = event.target as Node;
+    if (infoBlocks.some((details) => details.contains(target))) return;
+    closeAllInfo();
 });
 
 /* ------------------------------------------------------------------ */

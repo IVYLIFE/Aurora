@@ -131,8 +131,11 @@ export class ParticleSwarm {
     protected formWeight = 0;
     protected scatterPulse = 0;
     public scatterSeed = 0;
-    protected scatterSwirl = 0;
-    protected scatterSpeedScale = 1;
+    /** Per-burst impulse shaping, re-rolled by `reseedScatter()`. */
+    public scatterAngle = 0;
+    public scatterWindX = 0;
+    public scatterWindY = 0;
+    public scatterSpeed = 1;
     protected formSeed = 0;
 
     protected pointerActive = false;
@@ -300,9 +303,12 @@ export class ParticleSwarm {
         if (kind === "webgl" && !supportsWebGL2()) return false;
 
         this.unbindStage();
-        this.renderer.destroy();
-        this.stage.remove();
+        const previousStage = this.stage;
+        const previousRenderer = this.renderer;
 
+        // Build the replacement canvas first and paint one frame into it
+        // before dropping the old one. Removing first leaves the container
+        // showing a blank frame, which reads as a flicker on swap.
         this.stage = this.createCanvas();
         this.renderer = this.createRenderer(kind);
         this.renderer.setTrail(this.trail);
@@ -314,6 +320,11 @@ export class ParticleSwarm {
         } else {
             this.renderer.setParticles(new Uint32Array(0), [], new Uint8Array(0), 0);
         }
+        this.paint();
+
+        previousRenderer.destroy();
+        previousStage.remove();
+
         this.bindStage();
         this.options.onRendererChange?.(kind);
         return true;
@@ -484,13 +495,29 @@ export class ParticleSwarm {
      * a fresh random seed, swirl angle, and speed scale so two consecutive
      * scatters never look the same.
      */
+    /**
+     * Roll a fresh random signature for the next burst: seed, global
+     * rotation, speed envelope, and a wind push. Called by `scatter()` and
+     * on release, so no two bursts share a motion profile.
+     */
+    private reseedScatter(): void {
+        this.scatterSeed =
+            (Math.random() * 0xffffffff + this.scatterSeed * 0x9e3779b1) >>> 0;
+        this.scatterAngle = Math.random() * Math.PI * 2;
+        this.scatterSpeed = 0.55 + Math.random() * 0.9;
+        const wind = 0.08 + Math.random() * 0.25;
+        const windAngle = Math.random() * Math.PI * 2;
+        this.scatterWindX = Math.cos(windAngle) * wind;
+        this.scatterWindY = Math.sin(windAngle) * wind;
+    }
+
     scatter(): void {
         this.latched = false;
         this.held = false;
-        this.scatterSeed =
-            (Math.random() * 0xffffffff + this.scatterSeed * 0x9e3779b1) >>> 0;
-        this.scatterSwirl = (Math.random() - 0.5) * 1.6;
-        this.scatterSpeedScale = 0.4 + Math.random() * 0.7;
+        this.reseedScatter();
+        // Re-roll the idle homes too: previously the swarm always drifted
+        // back to the same layout, which made every scatter look alike.
+        this.updateIdleTargets();
         this.applyImpulse();
         this.emitState();
     }
@@ -498,7 +525,13 @@ export class ParticleSwarm {
     setHeld(held: boolean): void {
         if (this.held === held) return;
         this.held = held;
-        if (!held && !this.latched && this.formWeight > 0.12) this.applyImpulse();
+        if (!held && !this.latched && this.formWeight > 0.12) {
+            // Releasing mid-formation is itself a burst, so give it its own
+            // random signature instead of replaying the previous one.
+            this.reseedScatter();
+            this.updateIdleTargets();
+            this.applyImpulse();
+        }
         this.emitState();
     }
 
@@ -519,6 +552,9 @@ export class ParticleSwarm {
         this.renderer.resize(w, h, this.dpr());
         this.layoutTargets();
         this.updateIdleTargets();
+        // Resizing clears the drawing buffer. Repaint in the same frame so the
+        // user never sees a blank canvas between the resize and the next RAF.
+        if (this.count > 0) this.paint();
     }
 }
 
