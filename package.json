@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "pretest": "npm i --no-save --no-fund --no-audit puppeteer-core",
     "test": "node tests/test-scatter-timing.cjs && node tests/test-stability.cjs && node tests/test-shots.cjs && node tests/test-ui.cjs",
-    "posttest": "npm prune"
+    "posttest": "npm prune",
+    "prepare": "npm run build:lib"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
