@@ -1,0 +1,22 @@
+{
+    "name": "Aurora — interactive particle image",
+    "short_name": "Aurora",
+    "description": "An interactive particle swarm that forms any image you upload. Hold to form, release to scatter.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#06080d",
+    "theme_color": "#06080d",
+    "icons": [
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}
